@@ -18,11 +18,11 @@
       fsType = "ext4";
     };
 
-  fileSystems."/boot" =
-    { device = "/dev/disk/by-uuid/9EDE-6320";
-      fsType = "vfat";
-      options = [ "fmask=0077" "dmask=0077" ];
-    };
+fileSystems."/boot" = { 
+    device = "/dev/disk/by-uuid/E625-7B69";
+    fsType = "vfat";
+    options = [ "fmask=0022" "dmask=0022" ];
+  };
 
   swapDevices = [ ];
 

@@ -12,8 +12,9 @@
     ];
 
   # Bootloader.
+boot.loader.efi.canTouchEfiVariables = true;
   boot.loader.systemd-boot.enable = true;
-  boot.loader.efi.canTouchEfiVariables = true;
+boot.loader.systemd-boot.configurationLimit = 1;
 
   networking.hostName = "nixos"; # Define your hostname.
   # networking.wireless.enable = true;  # Enables wireless support via wpa_supplicant.
@@ -24,7 +25,46 @@
 
   # Enable networking
   networking.networkmanager.enable = true;
+  # Disable NetworkManager's Wi-Fi power saving
+  networking.networkmanager.wifi.powersave = false;
+  services.xserver.videoDrivers = [ "nvidia" ];
+  
+    # 3. Configure NVIDIA specific settings
+    hardware.nvidia = {
+      # Modesetting is required for most modern setups
+      modesetting.enable = true;
+  
+      # Nvidia power management. Experimental, and can cause sleep/suspend issues.
+      powerManagement.enable = false;
+      # Fine-grained power management. Turns off GPU when not in use.
+      powerManagement.finegrained = false;
+  
+      # Use the NVidia open source kernel module (not to be confused with nouveau)
+      # Only available for Driver 515.43.04+ and Turing architecture or newer (GTX 16xx, RTX 20xx+)
+      open = false;
+  
+      # Enable the Nvidia settings menu (accessible via `nvidia-settings`)
+      nvidiaSettings = true;
+  
+      # Select the appropriate driver version for your specific GPU
+      package = config.boot.kernelPackages.nvidiaPackages.stable;
+    };
+   services.ollama = {
+  enable = true;
+  package = pkgs.ollama-cuda;
+};    # If you use TLP for battery management, force radios to stay on
+    boot.initrd.compressor = "gzip -9";
+services.tlp = {
+    enable = true;
+    settings = {
+      WIFI_PWR_ON_AC = "off";
+      WIFI_PWR_ON_BAT = "off";
+      USB_AUTOSUSPEND = 0; 
+    };
+  };
 
+  # Explicitly disable PPD to resolve the conflict with TLP
+  services.power-profiles-daemon.enable = false;
   # Set your time zone.
   time.timeZone = "Asia/Kolkata";
 
@@ -86,6 +126,14 @@
     extraGroups = [ "networkmanager" "wheel" ];
     packages = with pkgs; [
     #  thunderbird
+      micro
+      kdePackages.kate # Fixed: Kate is bundled under KDE packages
+      vscodium
+      git
+      vscode
+      antigravity
+      gnome-extension-manager
+      picocrypt
     ];
   };
   users.users."per" = {
@@ -94,11 +142,25 @@
     extraGroups = [ "networkmanager" "wheel" ];
     packages = with pkgs; [
     #  thunderbird
-    krita
-    floorp-bin
-    
+      krita
+      floorp-bin
+      micro
+      kdePackages.kate # Fixed: Kate is bundled under KDE packages
+      vscodium
+      git
+      gnome-extension-manager
+      picocrypt
     ];
   };
+  services.logind = {
+      lidSwitch = "lock";
+      
+      # Optional: Apply the same behavior when plugged into power
+      lidSwitchExternalPower = "lock";
+      
+      # Optional: Apply the same behavior when an external monitor is connected
+      lidSwitchDocked = "lock";
+    };
 
   # Install firefox.
   programs.firefox.enable = true;
@@ -112,6 +174,11 @@
    vim # Do not forget to add an editor to edit configuration.nix! The Nano editor is also installed by default.
    wget
    micro
+   gnome-tweaks
+   nvtopPackages.nvidia
+   htop
+   fastfetch
+   
   ];
 
   # Some programs need SUID wrappers, can be configured further or are
