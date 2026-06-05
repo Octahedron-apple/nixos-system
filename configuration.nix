@@ -1,20 +1,37 @@
 # Edit this configuration file to define what should be installed on
-# your system.  Help is available in the configuration.nix(5) man page
-# and in the NixOS manual (accessible by running ‘nixos-help’).
+# your system. Help is available in the configuration.nix(5) man page
+# and in the NixOS manual (accessible by running 'nixos-help').
 
 { config, pkgs, ... }:
 
 {
-  imports =
-    [ # Include the results of the hardware scan.
-      ./hardware-configuration.nix
-      <home-manager/nixos>
-    ];
+  # ===========================================================================
+  # IMPORTS
+  # ===========================================================================
 
-  # Bootloader.
-boot.loader.efi.canTouchEfiVariables = true;
-  boot.loader.systemd-boot.enable = true;
-boot.loader.systemd-boot.configurationLimit = 1;
+  imports = [
+    # Include the results of the hardware scan.
+    ./hardware-configuration.nix
+    <home-manager/nixos>
+  ];
+
+
+  # ===========================================================================
+  # BOOT
+  # ===========================================================================
+
+  boot.loader = {
+    efi.canTouchEfiVariables    = true;
+    systemd-boot.enable          = true;
+    systemd-boot.configurationLimit = 1;
+  };
+
+  boot.initrd.compressor = "gzip -9";
+
+
+  # ===========================================================================
+  # NETWORKING
+  # ===========================================================================
 
   networking.hostName = "nixos"; # Define your hostname.
   # networking.wireless.enable = true;  # Enables wireless support via wpa_supplicant.
@@ -23,163 +40,268 @@ boot.loader.systemd-boot.configurationLimit = 1;
   # networking.proxy.default = "http://user:password@proxy:port/";
   # networking.proxy.noProxy = "127.0.0.1,localhost,internal.domain";
 
-  # Enable networking
-  networking.networkmanager.enable = true;
-  # Disable NetworkManager's Wi-Fi power saving
-  networking.networkmanager.wifi.powersave = false;
-  services.xserver.videoDrivers = [ "nvidia" ];
-  
-    # 3. Configure NVIDIA specific settings
-    hardware.nvidia = {
-      # Modesetting is required for most modern setups
-      modesetting.enable = true;
-  
-      # Nvidia power management. Experimental, and can cause sleep/suspend issues.
-      powerManagement.enable = false;
-      # Fine-grained power management. Turns off GPU when not in use.
-      powerManagement.finegrained = false;
-  
-      # Use the NVidia open source kernel module (not to be confused with nouveau)
-      # Only available for Driver 515.43.04+ and Turing architecture or newer (GTX 16xx, RTX 20xx+)
-      open = false;
-  
-      # Enable the Nvidia settings menu (accessible via `nvidia-settings`)
-      nvidiaSettings = true;
-  
-      # Select the appropriate driver version for your specific GPU
-      package = config.boot.kernelPackages.nvidiaPackages.stable;
-    };
-   services.ollama = {
-  enable = true;
-  package = pkgs.ollama-cuda;
-};    # If you use TLP for battery management, force radios to stay on
-    boot.initrd.compressor = "gzip -9";
-services.tlp = {
+  networking.networkmanager = {
     enable = true;
-    settings = {
-      WIFI_PWR_ON_AC = "off";
-      WIFI_PWR_ON_BAT = "off";
-      USB_AUTOSUSPEND = 0; 
-    };
+    # Disable NetworkManager's Wi-Fi power saving
+    wifi.powersave = false;
   };
+
+
+  # ===========================================================================
+  # GPU / NVIDIA
+  # ===========================================================================
+
+  services.xserver.videoDrivers = [ "nvidia" ];
+
+  hardware.nvidia = {
+    # Modesetting is required for most modern setups
+    modesetting.enable = true;
+
+    # Nvidia power management. Experimental, and can cause sleep/suspend issues.
+    powerManagement.enable      = false;
+    # Fine-grained power management. Turns off GPU when not in use.
+    powerManagement.finegrained = false;
+
+    # Use the NVidia open source kernel module (not to be confused with nouveau).
+    # Only available for Driver 515.43.04+ and Turing architecture or newer
+    # (GTX 16xx, RTX 20xx+).
+    open = false;
+
+    # Enable the Nvidia settings menu (accessible via `nvidia-settings`)
+    nvidiaSettings = true;
+
+    # Select the appropriate driver version for your specific GPU
+    package = config.boot.kernelPackages.nvidiaPackages.stable;
+  };
+
+
+  # ===========================================================================
+  # POWER MANAGEMENT
+  # ===========================================================================
 
   # Explicitly disable PPD to resolve the conflict with TLP
   services.power-profiles-daemon.enable = false;
-  # Set your time zone.
+
+  services.tlp = {
+    enable = true;
+    settings = {
+      # If you use TLP for battery management, force radios to stay on
+      WIFI_PWR_ON_AC  = "off";
+      WIFI_PWR_ON_BAT = "off";
+      USB_AUTOSUSPEND = 0;
+    };
+  };
+
+  services.logind = {
+    lidSwitch              = "lock";
+    # Apply the same behavior when plugged into power
+    lidSwitchExternalPower = "lock";
+    # Apply the same behavior when an external monitor is connected
+    lidSwitchDocked        = "lock";
+  };
+
+
+  # ===========================================================================
+  # LOCALE & TIME
+  # ===========================================================================
+
   time.timeZone = "Asia/Kolkata";
 
-  # Select internationalisation properties.
   i18n.defaultLocale = "en_IN";
 
   i18n.extraLocaleSettings = {
-    LC_ADDRESS = "en_IN";
+    LC_ADDRESS        = "en_IN";
     LC_IDENTIFICATION = "en_IN";
-    LC_MEASUREMENT = "en_IN";
-    LC_MONETARY = "en_IN";
-    LC_NAME = "en_IN";
-    LC_NUMERIC = "en_IN";
-    LC_PAPER = "en_IN";
-    LC_TELEPHONE = "en_IN";
-    LC_TIME = "en_IN";
+    LC_MEASUREMENT    = "en_IN";
+    LC_MONETARY       = "en_IN";
+    LC_NAME           = "en_IN";
+    LC_NUMERIC        = "en_IN";
+    LC_PAPER          = "en_IN";
+    LC_TELEPHONE      = "en_IN";
+    LC_TIME           = "en_IN";
   };
+
+
+  # ===========================================================================
+  # DESKTOP ENVIRONMENT (X11 + GNOME)
+  # ===========================================================================
 
   # Enable the X11 windowing system.
-  services.xserver.enable = true;
+  services.xserver = {
+    enable = true;
 
-  # Enable the GNOME Desktop Environment.
-  services.xserver.displayManager.gdm.enable = true;
-  services.xserver.desktopManager.gnome.enable = true;
+    # Enable the GNOME Desktop Environment.
+    displayManager.gdm.enable      = true;
+    desktopManager.gnome.enable    = true;
 
-  # Configure keymap in X11
-  services.xserver.xkb = {
-    layout = "us";
-    variant = "";
+    # Configure keymap in X11
+    xkb = {
+      layout  = "us";
+      variant = "";
+    };
   };
+
+
+  # ===========================================================================
+  # AUDIO (PipeWire)
+  # ===========================================================================
+
+  # Disable PulseAudio in favour of PipeWire
+  services.pulseaudio.enable = false;
+  security.rtkit.enable      = true;
+
+  services.pipewire = {
+    enable            = true;
+    alsa.enable       = true;
+    alsa.support32Bit = true;
+    pulse.enable      = true;
+    # If you want to use JACK applications, uncomment this:
+    #jack.enable = true;
+
+    # Use the example session manager (no others are packaged yet so this is
+    # enabled by default; no need to redefine it in your config for now).
+    #media-session.enable = true;
+  };
+
+
+  # ===========================================================================
+  # PRINTING
+  # ===========================================================================
 
   # Enable CUPS to print documents.
   services.printing.enable = true;
 
-  # Enable sound with pipewire.
-  services.pulseaudio.enable = false;
-  security.rtkit.enable = true;
-  services.pipewire = {
-    enable = true;
-    alsa.enable = true;
-    alsa.support32Bit = true;
-    pulse.enable = true;
-    # If you want to use JACK applications, uncomment this
-    #jack.enable = true;
 
-    # use the example session manager (no others are packaged yet so this is enabled by default,
-    # no need to redefine it in your config for now)
-    #media-session.enable = true;
+  # ===========================================================================
+  # AI / OLLAMA
+  # ===========================================================================
+
+  services.ollama = {
+    enable  = true;
+    package = pkgs.ollama-cuda;
   };
 
-  # Enable touchpad support (enabled default in most desktopManager).
-  # services.xserver.libinput.enable = true;
-  system.copySystemConfiguration = true;
 
-  # Define a user account. Don't forget to set a password with ‘passwd’.
-  users.users."dev" = {
-    isNormalUser = true;
-    description = "dev";
-    extraGroups = [ "networkmanager" "wheel" ];
-    packages = with pkgs; [
-    #  thunderbird
-      micro
-      kdePackages.kate # Fixed: Kate is bundled under KDE packages
-      vscodium
-      git
-      vscode
-      antigravity
-      gnome-extension-manager
-      picocrypt
-    ];
-  };
-  users.users."per" = {
-    isNormalUser = true;
-    description = "per";
-    extraGroups = [ "networkmanager" "wheel" ];
-    packages = with pkgs; [
-    #  thunderbird
-      krita
-      floorp-bin
-      micro
-      kdePackages.kate # Fixed: Kate is bundled under KDE packages
-      vscodium
-      git
-      gnome-extension-manager
-      picocrypt
-    ];
-  };
-  services.logind = {
-      lidSwitch = "lock";
-      
-      # Optional: Apply the same behavior when plugged into power
-      lidSwitchExternalPower = "lock";
-      
-      # Optional: Apply the same behavior when an external monitor is connected
-      lidSwitchDocked = "lock";
-    };
+  # ===========================================================================
+  # NIX SETTINGS
+  # ===========================================================================
 
-  # Install firefox.
-  programs.firefox.enable = true;
+  nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
   # Allow unfree packages
   nixpkgs.config.allowUnfree = true;
 
-  # List packages installed in system profile. To search, run:
-  # $ nix search wget
+  # Copy the running configuration into /run/current-system/configuration.nix
+  system.copySystemConfiguration = true;
+
+  # Enable touchpad support (enabled by default in most desktopManagers).
+  # services.xserver.libinput.enable = true;
+
+
+  # ===========================================================================
+  # NIX-LD (run unpatched dynamic binaries)
+  # ===========================================================================
+
+  programs.nix-ld = {
+    enable = true;
+    # Add common missing dynamic libraries that unpatched binaries usually look for
+    libraries = with pkgs; [
+      stdenv.cc.cc
+      zlib
+      zstd
+      glib
+      util-linux
+      # Add more libraries here if your specific binary complains about
+      # missing .so files
+    ];
+  };
+
+  # Creates virtual paths for standard shebangs like #!/bin/bash or /usr/bin/env
+  services.envfs.enable = true;
+
+
+  # ===========================================================================
+  # SYSTEM PACKAGES
+  # ===========================================================================
+
   environment.systemPackages = with pkgs; [
-   vim # Do not forget to add an editor to edit configuration.nix! The Nano editor is also installed by default.
-   wget
-   micro
-   gnome-tweaks
-   nvtopPackages.nvidia
-   htop
-   fastfetch
-   
+    # Editors
+    vim    # Do not forget to add an editor to edit configuration.nix!
+           # (Nano is also installed by default.)
+    micro
+    emacs
+
+    # Shell / system utilities
+    wget
+    coreutils
+    ripgrep
+    htop
+    fastfetch
+    gh
+
+    # Emulator
+    xemu
+    extract-xiso
+    
+
+    # GNOME extras
+    gnome-tweaks
+
+    # GPU monitoring
+    nvtopPackages.full
+
+    # Scripting / runtimes
+    python3
+
+    # Java (default OpenJDK; use openjdk17 / openjdk21 for a specific version)
+    jdk
+
+    # Build essentials equivalents
+    gcc
+    gnumake
+    binutils
+    pkg-config
   ];
+
+  environment.shellAliases = {
+    # ── NixOS Management ────────────────────────────────────────────────────
+    nix-switch  = "sudo nixos-rebuild switch";
+    nix-boot    = "sudo nixos-rebuild boot";
+    nix-test    = "sudo nixos-rebuild test";   # Tests config without making it the default boot
+    nix-edit    = "sudo micro /etc/nixos/configuration.nix"; # Replace 'micro' with your editor of choice
+    nix-update  = "sudo nix-channel --update && sudo nixos-rebuild switch";
+    sysgit = "sudo git -C /etc/nixos";
+    # Nix maintenance — garbage collection to free up space
+    nix-clean   = "sudo nix-env --delete-generations old && sudo nix-store --gc && sudo nix-store --optimize";
+
+    # ── Python & Java Dev ────────────────────────────────────────────────────
+    py       = "python3";
+    pypack   = "pip list";
+    pyserv   = "python3 -m http.server 8080";  # Instantly spin up a local web server
+    jcompile = "javac";
+    jrun     = "java";
+
+    # ── Build Essentials & Compiling ─────────────────────────────────────────
+    gbuild = "gcc -Wall -Wextra -O2";  # Standard compiler flags for quick C builds
+    m      = "make";
+
+    # ── Quality of Life ───────────────────────────────────────────────────────
+    ".."   = "cd ..";
+    "..."  = "cd ../..";
+    ll     = "ls -lha --color=auto";
+    grep   = "grep --color=auto";
+
+    # ── Misc ──────────────────────────────────────────────────────────────────
+    comfy  = "nix run github:utensils/comfyui-nix";
+  };
+
+
+  # ===========================================================================
+  # PROGRAMS
+  # ===========================================================================
+
+  # Install Firefox.
+  programs.firefox.enable = true;
 
   # Some programs need SUID wrappers, can be configured further or are
   # started in user sessions.
@@ -189,7 +311,10 @@ services.tlp = {
   #   enableSSHSupport = true;
   # };
 
-  # List services that you want to enable:
+
+  # ===========================================================================
+  # SERVICES (MISC)
+  # ===========================================================================
 
   # Enable the OpenSSH daemon.
   # services.openssh.enable = true;
@@ -200,34 +325,51 @@ services.tlp = {
   # Or disable the firewall altogether.
   # networking.firewall.enable = false;
 
-  # This value determines the NixOS release from which the default
-  # settings for stateful data, like file locations and database versions
-  # on your system were taken. It‘s perfectly fine and recommended to leave
-  # this value at the release version of the first install of this system.
-  # Before changing this value read the documentation for this option
-  # (e.g. man configuration.nix or on https://nixos.org/nixos/options.html).
-  system.stateVersion = "26.05"; # Did you read the comment?
-  home-manager.useGlobalPkgs = true;
+
+  # ===========================================================================
+  # USERS
+  # ===========================================================================
+
+  users.users."dev" = {
+    isNormalUser  = true;
+    description   = "dev";
+    extraGroups   = [ "networkmanager" "wheel" ];
+
+  };
+  users.users."per" = {
+    isNormalUser  = true;
+    description   = "per";
+    extraGroups   = [ "networkmanager" "wheel" ];
+  };
+
+
+  # ===========================================================================
+  # HOME MANAGER
+  # ===========================================================================
+
+  home-manager.useGlobalPkgs   = true;
   home-manager.useUserPackages = true;
 
-  # ---------------------------------------
-  # Home Manager configuration for 'dev'
-  # ---------------------------------------
+  # ── dev ─────────────────────────────────────────────────────────────────────
   home-manager.users.dev = { pkgs, ... }: {
     home.stateVersion = "26.05";
-    
-    programs.git = {
-      enable = true;
-      userName  = "Bhavya Singh";
-      userEmail = "bhavya1singh1@gmail.com";
-    };
   };
 
-  # ---------------------------------------
-  # Home Manager configuration for 'per'
-  # ---------------------------------------
+  # ── per ─────────────────────────────────────────────────────────────────────
   home-manager.users.per = { pkgs, ... }: {
     home.stateVersion = "26.05";
-    
   };
+
+
+  # ===========================================================================
+  # STATE VERSION
+  # ===========================================================================
+
+  # This value determines the NixOS release from which the default settings
+  # for stateful data (file locations, database versions, etc.) were taken.
+  # It is perfectly fine and recommended to leave this at the release version
+  # of the first install of this system.
+  # Before changing this value read the documentation for this option
+  # (e.g. man configuration.nix or https://nixos.org/nixos/options.html).
+  system.stateVersion = "26.05"; # Did you read the comment?
 }
