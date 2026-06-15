@@ -27,6 +27,10 @@
   };
 
   boot.initrd.compressor = "gzip -9";
+  boot.extraModprobeConfig = ''
+  options iwlwifi power_save=0 d0i3_disable=1
+  options iwlmvm power_scheme=1
+'';
 
 
   # ===========================================================================
@@ -45,6 +49,7 @@
     # Disable NetworkManager's Wi-Fi power saving
     wifi.powersave = false;
   };
+  
 
 
   # ===========================================================================
@@ -80,10 +85,10 @@
   # ===========================================================================
 
   # Explicitly disable PPD to resolve the conflict with TLP
-  services.power-profiles-daemon.enable = false;
+  services.power-profiles-daemon.enable = true;
 
   services.tlp = {
-    enable = true;
+    enable = false;
     settings = {
       # If you use TLP for battery management, force radios to stay on
       WIFI_PWR_ON_AC  = "off";
@@ -99,6 +104,7 @@
     # Apply the same behavior when an external monitor is connected
     lidSwitchDocked        = "lock";
   };
+
 
 
   # ===========================================================================
@@ -140,7 +146,7 @@
       variant = "";
     };
   };
-
+	environment.profiles = [ "$HOME/.nix-profile" ];
 
   # ===========================================================================
   # AUDIO (PipeWire)
@@ -211,6 +217,8 @@
       zstd
       glib
       util-linux
+      stdenv.cc.cc.lib # Provides libstdc++.so.6
+      zlib
       # Add more libraries here if your specific binary complains about
       # missing .so files
     ];
@@ -230,6 +238,8 @@
            # (Nano is also installed by default.)
     micro
     emacs
+    ryzenadj
+    power-profiles-daemon
 
     # Shell / system utilities
     wget
@@ -261,14 +271,25 @@
     gnumake
     binutils
     pkg-config
+    # Office Suite
+    libreoffice-fresh
+
+    # Spell checking dependencies
+    hunspell
+    hunspellDicts.en_US-large
   ];
+  # to get Logseq to work
+  nixpkgs.config.permittedInsecurePackages = [
+    "electron-39.8.10"
+  ];
+  virtualisation.docker.enable = true;
 
   environment.shellAliases = {
     # ── NixOS Management ────────────────────────────────────────────────────
     nix-switch  = "sudo nixos-rebuild switch";
     nix-boot    = "sudo nixos-rebuild boot";
     nix-test    = "sudo nixos-rebuild test";   # Tests config without making it the default boot
-    nix-edit    = "sudo micro /etc/nixos/configuration.nix"; # Replace 'micro' with your editor of choice
+    nix-edit    = "sudo gnome-text-editor /etc/nixos/configuration.nix"; # Replace 'micro' with your editor of choice
     nix-update  = "sudo nix-channel --update && sudo nixos-rebuild switch";
     sysgit = "sudo git -C /etc/nixos";
     # Nix maintenance — garbage collection to free up space
@@ -293,6 +314,21 @@
 
     # ── Misc ──────────────────────────────────────────────────────────────────
     comfy  = "nix run github:utensils/comfyui-nix";
+    #
+    # Quick switch
+  hms = "home-manager switch";
+  
+  # Build and view the result link without activating
+  hmb = "home-manager build";
+  
+  # See what's new after an update
+  hmn = "home-manager news";
+  
+  # List all your previous home generations
+  hmg = "home-manager generations";
+  
+  # Edit your home configuration quickly (adjust path/editor to your setup)
+  hme = "gnome-text-editor ~/.config/home-manager/home.nix";
   };
 
 
@@ -333,13 +369,14 @@
   users.users."dev" = {
     isNormalUser  = true;
     description   = "dev";
-    extraGroups   = [ "networkmanager" "wheel" ];
+    extraGroups   = [ "networkmanager" "wheel" "docker"];
 
   };
   users.users."per" = {
     isNormalUser  = true;
     description   = "per";
     extraGroups   = [ "networkmanager" "wheel" ];
+     
   };
 
 
@@ -352,12 +389,12 @@
 
   # ── dev ─────────────────────────────────────────────────────────────────────
   home-manager.users.dev = { pkgs, ... }: {
-    home.stateVersion = "26.05";
+    imports = [ /home/dev/.config/home-manager/home.nix ];
   };
 
   # ── per ─────────────────────────────────────────────────────────────────────
   home-manager.users.per = { pkgs, ... }: {
-    home.stateVersion = "26.05";
+    imports = [ /home/per/.config/home-manager/home.nix ];
   };
 
 
