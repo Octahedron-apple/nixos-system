@@ -7,8 +7,7 @@
     [ micro 
     kdePackages.kate  
     git 
-    vscode 
-    antigravity 
+(builtins.getFlake "github:jacopone/antigravity-nix").packages.${pkgs.system}.google-antigravity-ide
     gnome-extension-manager 
     picocrypt 
     floorp-bin
@@ -18,8 +17,13 @@
     brave
     helix
     lapce
-    zed-editor
+
     rio 
+    
+    
+    vscodium
+    
+    
     # Web Development
   vscode-langservers-extracted  # Gives you BOTH html-language-server and css-language-server
   typescript-language-server    # Language server for JS and TS
@@ -27,7 +31,9 @@
   # Systems & Backend
   pyright                       # Python
   clang-tools                   # C and C++ (provides the 'clangd' binary)
-  jdt-language-server           # Java
+  jdt-language-server  
+  krita
+  # Java
   ];
   programs.git = { enable = true;
       settings = {
